@@ -4,6 +4,7 @@ export interface AssistantReply {
   answer: string;
   sources: Array<{ title: string; section?: string; url?: string }>;
   mode: "corpus" | "gemini";
+  follow_up_questions?: string[];
 }
 
 export async function sendQuestion(

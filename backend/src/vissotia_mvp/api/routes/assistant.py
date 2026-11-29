@@ -2,7 +2,7 @@ import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from vissotia_mvp.assistant.service import assistant_graph
 from vissotia_mvp.assistant.state import SourceItem, UserProfile
@@ -22,6 +22,7 @@ class AssistantRequest(BaseModel):
 class AssistantResponse(BaseModel):
     answer: str
     sources: list[SourceItem]
+    follow_up_questions: list[str] = Field(default_factory=list)
     mode: Literal["corpus", "gemini"]
 
 

@@ -24,12 +24,46 @@ STOPWORDS = set(
 )
 
 
+CORPUS_FOLLOW_UPS = {
+    "vissotia_01_que_es": (
+        ("Qué significa IA contextual", "¿Qué significa IA contextual en VISSOTIA?"),
+        ("Qué significa Single Source of Truth", "¿Qué significa Single Source of Truth?"),
+        ("", "¿Cómo puede ayudarme VISSOTIA a vender una vivienda?"),
+    ),
+    "vissotia_02_funcionalidades": (
+        ("Valoración asistida por IA", "¿Cómo funciona la valoración asistida por IA?"),
+        ("Gestión documental y contexto común", "¿Cómo se organiza la documentación en VISSOTIA?"),
+        ("Seguimiento operativo", "¿Cómo funciona el seguimiento operativo en VISSOTIA?"),
+    ),
+    "vissotia_04_onboarding_particulares_inversores": (
+        (
+            "2. Reunir los datos básicos de la vivienda",
+            "¿Qué datos básicos debo reunir sobre la vivienda?",
+        ),
+        ("4. Comprender una valoración orientativa", "¿Qué significa una valoración orientativa?"),
+        ("", "¿Qué es un Proyecto Vivo en VISSOTIA?"),
+    ),
+    "vissotia_10_candidatura_fotocasa_pro_2026": (
+        ("Qué es un Proyecto Vivo en VISSOTIA", "¿Qué es un Proyecto Vivo en VISSOTIA?"),
+        (
+            "Cómo se usa la IA contextual durante una venta",
+            "¿Cómo se usa la IA contextual durante una venta?",
+        ),
+        (
+            "Cuánto cuesta VISSOTIA según la primera propuesta comercial",
+            "¿Cuánto cuesta VISSOTIA?",
+        ),
+    ),
+}
+
+
 class AssistantState(TypedDict, total=False):
     question: str
     previous_question: str | None
     profile: UserProfile
     answer: str
     sources: list[SourceItem]
+    follow_up_questions: list[str]
     mode: Literal["corpus", "gemini"]
 
 
@@ -40,6 +74,25 @@ def words(value: str) -> set[str]:
         for word in re.findall(r"[a-z]{3,}", normalized)
         if word not in STOPWORDS
     }
+
+
+def follow_up_questions(candidates: list[str], *asked: str) -> list[str]:
+    seen = {frozenset(words(question)) for question in asked}
+    suggestions = []
+    for candidate in candidates:
+        question = " ".join(candidate.split())
+        topic = frozenset(words(question))
+        if (
+            question.startswith("¿")
+            and question.endswith("?")
+            and len(question) <= 130
+            and not PRIVATE_DATA.search(question)
+            and topic
+            and topic not in seen
+        ):
+            suggestions.append(question)
+            seen.add(topic)
+    return suggestions[:3]
 
 
 @lru_cache
@@ -65,7 +118,16 @@ def search_corpus(query: str) -> dict:
         return {"answer": NO_EVIDENCE, "sources": []}
     excerpt = chunk.page_content.partition("\n\n")[2] or chunk.page_content
     prefix = "Ejemplo simulado.\n\n" if chunk.metadata["is_synthetic"] else ""
-    return {"answer": prefix + excerpt, "sources": public_sources([chunk])}
+    recommendations = CORPUS_FOLLOW_UPS.get(chunk.metadata["document_id"], ())
+    return {
+        "answer": prefix + excerpt,
+        "sources": public_sources([chunk]),
+        "follow_up_questions": [
+            question
+            for section, question in recommendations
+            if section != chunk.metadata.get("header_2")
+        ],
+    }
 
 
 @lru_cache
@@ -83,7 +145,7 @@ def assistant_graph():
         question = state["question"]
         previous = state.get("previous_question") or ""
         route = classify_route(question)
-        result: dict = {"sources": [], "mode": mode}
+        result: dict = {"sources": [], "mode": mode, "follow_up_questions": []}
         if PRIVATE_DATA.search(question):
             return {
                 **result,
@@ -107,6 +169,7 @@ def assistant_graph():
         if (
             previous
             and len(words(question)) <= 2
+            and not re.search(r"\bvissotia\b", question, re.I)
             and not PRIVATE_DATA.search(previous)
             and classify_route(previous) != "safe_response"
         ):
@@ -114,9 +177,18 @@ def assistant_graph():
         else:
             query = question
         if mode == "corpus":
-            return {**result, **search_corpus(query)}
-        response = rag().answer(query=query, profile=state["profile"])
-        return {**result, "answer": response.text, "sources": response.sources}
+            result.update(search_corpus(query))
+        else:
+            response = rag().answer(query=query, profile=state["profile"])
+            result.update(
+                answer=response.text,
+                sources=response.sources,
+                follow_up_questions=response.follow_up_questions,
+            )
+        result["follow_up_questions"] = follow_up_questions(
+            result["follow_up_questions"], question, previous
+        )
+        return result
 
     graph = StateGraph(AssistantState)
     graph.add_node("answer", answer)

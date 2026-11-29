@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+from pydantic import BaseModel, Field
 
 from vissotia_mvp.assistant.config import Settings
 from vissotia_mvp.assistant.state import SourceItem, UserProfile
@@ -43,7 +44,10 @@ Reglas obligatorias:
 - No proporciones asesoramiento jurídico, fiscal, técnico, financiero o de inversión personalizado.
 - No incluyas una bibliografía dentro del texto: la interfaz mostrará las fuentes por separado.
 - No menciones IDs, puntuaciones, rutas locales, embeddings ni detalles internos del RAG.
-- Responde primero a la pregunta y, solo si aporta valor, termina con una sugerencia breve.
+- Responde directamente. Si el contexto permite ampliar la respuesta, propone dos o tres
+  preguntas de seguimiento en follow_up_questions. Escríbelas como preguntas breves y completas
+  que haría el usuario. Deben aportar algo nuevo, poder responderse con las fuentes públicas y
+  encajar con el perfil. Si el contexto es insuficiente, devuelve una lista vacía.
 - El perfil ya está seleccionado: adapta toda la respuesta a ese perfil, no vuelvas a
   preguntarlo y no sugieras recorridos ni opciones destinados a otro perfil.
 - Si la consulta es una continuación breve, utiliza el historial y continúa directamente.
@@ -64,6 +68,14 @@ class RagAnswer:
     text: str
     sources: list[SourceItem]
     retrieved_docs: list[dict]
+    follow_up_questions: list[str] = field(default_factory=list)
+
+
+class GeneratedReply(BaseModel):
+    answer: str = Field(description="Respuesta directa en español, sin preguntas de seguimiento.")
+    follow_up_questions: list[str] = Field(
+        description="Hasta tres preguntas breves y completas para ampliar la respuesta."
+    )
 
 
 def _message_text(message: AnyMessage) -> str:
@@ -106,7 +118,7 @@ class RagService:
             temperature=0,
             timeout=25,
             max_retries=2,
-        )
+        ).with_structured_output(GeneratedReply, method="json_schema")
         self.relevance_threshold = relevance_threshold
 
     def retrieve(self, query: str) -> list[tuple[Document, float]]:
@@ -183,14 +195,15 @@ class RagService:
         text = re.sub(
             r"\b(?:vissotia|visotia|bisotia|bizotia)\b",
             "VISSOTIA",
-            _message_text(response).strip(),
+            response.answer.strip(),
             flags=re.IGNORECASE,
         )
-        if not text:
-            text = "No he podido generar una respuesta. Inténtalo de nuevo en unos instantes."
+        follow_up_questions = response.follow_up_questions if text else []
+        text = text or "No he podido generar una respuesta. Inténtalo de nuevo en unos instantes."
 
         return RagAnswer(
             text=text,
             sources=public_sources(documents),
             retrieved_docs=retrieved_docs,
+            follow_up_questions=follow_up_questions,
         )

@@ -125,6 +125,19 @@ export default function AssistantPanel() {
                   </ul>
                 </details>
               )}
+              {index === turns.length - 1 && !!turn.follow_up_questions?.length && (
+                <div className="assistant-follow-ups" role="group" aria-labelledby="follow-up-label">
+                  <strong id="follow-up-label">¿Quieres saber…?</strong>
+                  <div className="assistant-prompts">
+                    {turn.follow_up_questions.map((prompt) => (
+                      <button className="secondary-action" type="button" key={prompt}
+                        disabled={pending} onClick={() => void ask(prompt)}>
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         ))}

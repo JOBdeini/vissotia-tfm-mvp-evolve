@@ -434,6 +434,20 @@ summary:focus-visible,
   white-space: pre-wrap;
 }
 
+.assistant-follow-ups {
+  margin-top: 14px;
+}
+
+.assistant-follow-ups .assistant-prompts {
+  margin: 8px 0 0;
+}
+
+.assistant-follow-ups button {
+  white-space: normal;
+  max-width: 100%;
+  text-align: left;
+}
+
 .assistant-composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
