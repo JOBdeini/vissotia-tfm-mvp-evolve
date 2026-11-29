@@ -277,7 +277,12 @@ la instalación limpia y el despliegue público queda fuera de esta entrega.
 
 ## Asistente Qué es VISSOTIA
 
-En el modo predeterminado `corpus`, el chat busca en los documentos públicos aprobados y devuelve extractos con su fuente. El historial visible vive en la pestaña. FastAPI recibe la pregunta actual y, cuando existe, la anterior como contexto breve.
+El chat de React muestra las respuestas con sus fuentes. Debajo de la última respuesta, **¿Quieres saber…?** ofrece hasta tres preguntas relacionadas. Al pulsar una, se envía en la misma conversación con el perfil seleccionado.
+
+- **Modo `corpus` (predeterminado).** Busca en los documentos públicos aprobados, devuelve extractos con su fuente y propone preguntas predefinidas para los temas que tienen seguimiento preparado.
+- **Modo `gemini`.** Genera la respuesta y las preguntas de seguimiento a partir de los fragmentos públicos recuperados del índice Chroma.
+
+El historial visible vive en la pestaña. FastAPI recibe la pregunta actual y, cuando existe, la anterior como contexto breve. El endpoint `POST /api/v1/assistant/messages` devuelve `answer`, `sources`, `mode` y `follow_up_questions`. Si no hay sugerencias aplicables, `follow_up_questions` es una lista vacía y el chat omite la sección.
 
 ### Demo local con Gemini
 
@@ -313,7 +318,9 @@ Detén el backend anterior y, desde la raíz, arranca FastAPI leyendo el `.env`:
 .venv/bin/python -m uvicorn vissotia_mvp.main:app --app-dir backend/src --reload
 ```
 
-En otra terminal puedes verificar que el chat responde con `"mode": "gemini"`:
+En otra terminal puedes comprobar que la API responde con `"mode": "gemini"` y revisar
+`follow_up_questions`. En el chat, haz la misma pregunta y pulsa una sugerencia para
+comprobar que se envía en la conversación:
 
 ```bash
 curl -fsS http://127.0.0.1:8000/api/v1/assistant/messages \
