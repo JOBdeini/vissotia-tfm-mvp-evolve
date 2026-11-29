@@ -1,0 +1,118 @@
+import os
+import re
+import unicodedata
+from functools import lru_cache
+from typing import Literal
+
+from langgraph.graph import END, START, StateGraph
+from typing_extensions import TypedDict
+
+from vissotia_mvp.assistant.config import Settings, corpus_directory
+from vissotia_mvp.assistant.corpus import build_chunks
+from vissotia_mvp.assistant.rag import RagService, _source_type_allowed
+from vissotia_mvp.assistant.routing import classify_route, is_bare_confirmation, is_bare_refusal
+from vissotia_mvp.assistant.state import SourceItem, UserProfile
+from vissotia_mvp.assistant.vectorstore import public_sources
+
+NO_EVIDENCE = "No encuentro información pública suficiente. Prueba a reformular la pregunta."
+PRIVATE_DATA = re.compile(
+    r"\b[^\s@]+@[^\s@]+\.[^\s@]+|(?<!\w)(?:\+?\d[ .()-]*){9,}(?!\w)", re.I
+)
+STOPWORDS = set(
+    "a al con como cual de del el ella en es esa ese esto ha la las le lo los me mi "
+    "o para por puede puedo que se sobre su sus te tu un una y vissotia".split()
+)
+
+
+class AssistantState(TypedDict, total=False):
+    question: str
+    previous_question: str | None
+    profile: UserProfile
+    answer: str
+    sources: list[SourceItem]
+    mode: Literal["corpus", "gemini"]
+
+
+def words(value: str) -> set[str]:
+    normalized = unicodedata.normalize("NFKD", value.lower()).encode("ascii", "ignore").decode()
+    return {
+        word.removesuffix("s")
+        for word in re.findall(r"[a-z]{3,}", normalized)
+        if word not in STOPWORDS
+    }
+
+
+@lru_cache
+def approved_chunks():
+    chunks = build_chunks(corpus_directory())
+    return [(chunk, words(chunk.page_content)) for chunk in chunks]
+
+
+def search_corpus(query: str) -> dict:
+    tokens = words(query)
+    preferred_section = ""
+    if re.fullmatch(r"[¿?¡! .]*qu[eé] es vissotia[?!. ]*", query, flags=re.I):
+        preferred_section = "Descripción general"
+    elif re.search(r"\b(ayud\w*|prepar\w*)\b.*\b(venta|vender)\b", query, re.I):
+        preferred_section = "Recorrido de un propietario vendedor"
+    matches = [
+        (len(tokens & terms) + 10 * (chunk.metadata.get("header_2") == preferred_section), chunk)
+        for chunk, terms in approved_chunks()
+        if _source_type_allowed(query, str(chunk.metadata["source_type"]))
+    ]
+    score, chunk = max(matches, key=lambda item: item[0])
+    if score < min(2, max(1, len(tokens))):
+        return {"answer": NO_EVIDENCE, "sources": []}
+    excerpt = chunk.page_content.partition("\n\n")[2] or chunk.page_content
+    prefix = "Ejemplo simulado.\n\n" if chunk.metadata["is_synthetic"] else ""
+    return {"answer": prefix + excerpt, "sources": public_sources([chunk])}
+
+
+@lru_cache
+def assistant_graph():
+    settings = Settings.from_env()
+    mode = os.getenv("ASSISTANT_MODE", "corpus")
+    if mode not in {"corpus", "gemini"}:
+        raise ValueError("ASSISTANT_MODE debe ser corpus o gemini.")
+
+    @lru_cache
+    def rag():
+        return RagService(settings=settings)
+
+    def answer(state: AssistantState) -> dict:
+        question = state["question"]
+        previous = state.get("previous_question") or ""
+        route = classify_route(question)
+        result: dict = {"sources": [], "mode": mode}
+        if route == "safe_response" or PRIVATE_DATA.search(question):
+            return {
+                **result,
+                "answer": "Este asistente explica VISSOTIA con fuentes públicas. "
+                "Reformula tu consulta sin datos personales ni referencias a cuentas privadas.",
+            }
+        if route == "general" or is_bare_refusal(question):
+            return {
+                **result,
+                "answer": "Puedo explicarte qué es VISSOTIA y cómo ayuda a preparar una venta.",
+            }
+        if is_bare_confirmation(question):
+            return {**result, "answer": "¿Qué parte de VISSOTIA te gustaría explorar?"}
+        if (
+            previous
+            and len(words(question)) <= 2
+            and not PRIVATE_DATA.search(previous)
+            and classify_route(previous) != "safe_response"
+        ):
+            query = f"{previous}\nPregunta de seguimiento: {question}"
+        else:
+            query = question
+        if mode == "corpus":
+            return {**result, **search_corpus(query)}
+        response = rag().answer(query=query, profile=state["profile"])
+        return {**result, "answer": response.text, "sources": response.sources}
+
+    graph = StateGraph(AssistantState)
+    graph.add_node("answer", answer)
+    graph.add_edge(START, "answer")
+    graph.add_edge("answer", END)
+    return graph.compile()

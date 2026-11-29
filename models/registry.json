@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "models": [
+    {
+      "model_id": "xgb-multicity-april-2026-v1",
+      "family": "xgboost",
+      "version": "1.0.0",
+      "scope": "group",
+      "covered_municipalities": [
+        "Córdoba",
+        "Madrid",
+        "Sevilla"
+      ],
+      "approved": true,
+      "approval_scope": "MVP académico controlado",
+      "artifact_uri": "models/artifacts/modelo_valoracion_inicial_xgboost.joblib",
+      "artifact_sha256": "70f2ec2efd0c30a91a967c6ad70b2f290bc8fede405c465c2c66c18f687ab0bc",
+      "training_experiment": "valoracion_inicial_v1_sin_fuga_objetivo",
+      "interval": {
+        "method": "symmetric_log_scale_temporal_residuals",
+        "nominal_coverage": 0.9,
+        "absolute_log_residual_quantile": 0.485052507151007,
+        "observed_test_coverage": 0.9141592920353983
+      },
+      "limitations": [
+        "No utilizar fuera de Madrid, Sevilla y Córdoba.",
+        "No constituye una tasación homologada ni una garantía de venta.",
+        "origen_dataset se deriva de forma determinista del municipio cubierto."
+      ]
+    }
+  ],
+  "evaluation_reference_model_id": "xgb-multicity-april-2026-v1",
+  "artifact_override_model_id": "xgb-multicity-april-2026-v1",
+  "municipal_routes": [
+    {
+      "municipality": "Córdoba",
+      "province": "Córdoba",
+      "model_id": "xgb-multicity-april-2026-v1"
+    },
+    {
+      "municipality": "Madrid",
+      "province": "Madrid",
+      "model_id": "xgb-multicity-april-2026-v1"
+    },
+    {
+      "municipality": "Sevilla",
+      "province": "Sevilla",
+      "model_id": "xgb-multicity-april-2026-v1"
+    }
+  ]
+}

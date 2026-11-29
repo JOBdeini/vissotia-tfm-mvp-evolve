@@ -1,0 +1,33 @@
+{
+  "model_id": "xgb-optuna-enriched-pilot-v1",
+  "version": "1.0.0",
+  "artifact": "artifacts/optuna-xgboost-experimental-v1.joblib",
+  "sha256": "de6865ef76d0c391a10be4fa5808630c12938cad874e680a76403f329b76b467",
+  "required_binaries": [
+    "aire_acondicionado",
+    "ascensor",
+    "garaje",
+    "trastero",
+    "terraza",
+    "piscina",
+    "zonas_verdes",
+    "zona_deportiva"
+  ],
+  "routes": [
+    {
+      "municipality": "Córdoba",
+      "province": "Córdoba",
+      "interval_log_quantile": 0.4724698354196537
+    },
+    {
+      "municipality": "Madrid",
+      "province": "Madrid",
+      "interval_log_quantile": 0.4500401350050147
+    },
+    {
+      "municipality": "Sevilla",
+      "province": "Sevilla",
+      "interval_log_quantile": 0.5775973142411175
+    }
+  ]
+}

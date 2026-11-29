@@ -1,0 +1,14 @@
+{
+  "reference_date": "2025-01-01",
+  "source": "https://www.ine.es/jaxiT3/Tabla.htm?t=29005",
+  "municipalities": [
+    {"code": "48020", "municipality": "Bilbao", "province": "Vizcaya", "population": 351124},
+    {"code": "15030", "municipality": "Coruña (A)", "province": "A Coruña", "population": 251543},
+    {"code": "16078", "municipality": "Cuenca", "province": "Cuenca", "population": 53600},
+    {"code": "14021", "municipality": "Córdoba", "province": "Córdoba", "population": 323262},
+    {"code": "18087", "municipality": "Granada", "province": "Granada", "population": 233975},
+    {"code": "28079", "municipality": "Madrid", "province": "Madrid", "population": 3506730},
+    {"code": "41091", "municipality": "Sevilla", "province": "Sevilla", "population": 689423},
+    {"code": "46250", "municipality": "Valencia", "province": "Valencia", "population": 840792}
+  ]
+}
