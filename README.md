@@ -279,12 +279,61 @@ la instalación limpia y el despliegue público queda fuera de esta entrega.
 
 En el modo predeterminado `corpus`, el chat busca en los documentos públicos aprobados y devuelve extractos con su fuente. El historial visible vive en la pestaña. FastAPI recibe la pregunta actual y, cuando existe, la anterior como contexto breve.
 
-Para habilitar generación con Gemini en local, añade `ASSISTANT_MODE=gemini` y `GEMINI_API_KEY` al `.env` en la raíz. Si necesitas cambiar los modelos, configura `GEMINI_CHAT_MODEL` y `GEMINI_EMBEDDING_MODEL` antes de construir el índice. Desde la raíz del proyecto ejecuta:
+### Demo local con Gemini
+
+Crea el archivo `.env` en la raíz a partir de `.env.example` y configura allí
+`GEMINI_API_KEY` con tu clave. Usa estos valores para la demo:
+
+```dotenv
+ASSISTANT_MODE=gemini
+GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
+GEMINI_EMBEDDING_MODEL=gemini-embedding-2
+GEMINI_EMBEDDING_DIMENSIONS=768
+CHROMA_DIRECTORY=data/chroma/2026-11-29-fotocasa
+```
+
+`CHROMA_DIRECTORY` se resuelve desde `backend/`. Si la carpeta del índice aún
+no existe, créalo desde la raíz del repositorio:
 
 ```bash
 .venv/bin/python -m vissotia_mvp.assistant.build_index
 ```
 
-Reinicia FastAPI al terminar. El índice se guarda en `backend/data/chroma/` y queda fuera de Git. Si cambia el corpus o el modelo de embeddings, construye un índice nuevo en un directorio vacío. En modo Gemini, el proveedor recibe la consulta y el contexto público recuperado.
+La versión de la demo contiene 131 fragmentos, incluidos ocho de la candidatura
+Fotocasa Pro 2026. Si cambia el corpus, el modelo de embeddings o la dimensión,
+elige una ruta nueva y vacía en `CHROMA_DIRECTORY` y ejecuta de nuevo el
+generador. El modelo de embeddings y la dimensión deben coincidir al crear y
+consultar el índice. Tanto el índice local como `.env` quedan fuera de Git.
+Gemini recibe los fragmentos públicos al crear el índice y la consulta con el
+contexto recuperado al generar una respuesta.
+
+Detén el backend anterior y, desde la raíz, arranca FastAPI leyendo el `.env`:
+
+```bash
+.venv/bin/python -m uvicorn vissotia_mvp.main:app --app-dir backend/src --reload
+```
+
+En otra terminal puedes verificar que el chat responde con `"mode": "gemini"`:
+
+```bash
+curl -fsS http://127.0.0.1:8000/api/v1/assistant/messages \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"¿Qué es un Proyecto Vivo en VISSOTIA?","profile":"owner"}'
+```
+
+### Volver al modo corpus
+
+Detén el backend con Ctrl+C y arranca FastAPI con la variable de entorno
+`ASSISTANT_MODE=corpus`. Ese valor tiene prioridad sobre el del `.env` para
+este proceso.
+
+```bash
+ASSISTANT_MODE=corpus .venv/bin/python -m uvicorn \
+  vissotia_mvp.main:app --app-dir backend/src --reload
+```
+
+El modo `corpus` devuelve extractos de la documentación local y permite usar la
+demo sin configurar una clave ni crear un índice. La ruta de valoración es
+independiente del modo que se elija para el asistente.
 
 Se adaptaron el corpus y los módulos RAG del asistente académico original, revisión `2ebd3a1`.

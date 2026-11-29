@@ -84,11 +84,18 @@ def assistant_graph():
         previous = state.get("previous_question") or ""
         route = classify_route(question)
         result: dict = {"sources": [], "mode": mode}
-        if route == "safe_response" or PRIVATE_DATA.search(question):
+        if PRIVATE_DATA.search(question):
             return {
                 **result,
                 "answer": "Este asistente explica VISSOTIA con fuentes públicas. "
                 "Reformula tu consulta sin datos personales ni referencias a cuentas privadas.",
+            }
+        if route == "safe_response":
+            return {
+                **result,
+                "answer": "El asistente público no puede consultar tu cuenta ni los inmuebles "
+                "guardados en ella. Para ver tus inmuebles, inicia sesión en "
+                "[VISSOTIA App](https://vissotia.es/app).",
             }
         if route == "general" or is_bare_refusal(question):
             return {
