@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import vissotiaLogo from "./assets/vissotia-logo.png";
+import SiteFooter from "./components/SiteFooter";
 import AssistantPanel from "./features/assistant/AssistantPanel";
 import ValuationPanel from "./features/valuation/ValuationPanel";
 
@@ -10,7 +11,7 @@ export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("valuation");
 
   return (
-    <main className="app-shell">
+    <div className="app-shell">
       <header className="hero">
         <div className="hero-brand">
           <img src={vissotiaLogo} alt="VISSOTIA · Single Source of Truth" width="1250" height="1250" />
@@ -38,7 +39,10 @@ export default function App() {
         </button>
       </nav>
 
-      {activeView === "valuation" ? <ValuationPanel /> : <AssistantPanel />}
-    </main>
+      <main>
+        {activeView === "valuation" ? <ValuationPanel /> : <AssistantPanel />}
+      </main>
+      <SiteFooter />
+    </div>
   );
 }
