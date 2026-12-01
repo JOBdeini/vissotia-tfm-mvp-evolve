@@ -1,0 +1,41 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      APP_ENV: production
+      CORS_ORIGINS: https://evolve.vissotia.es
+      VALUATION_PILOT_ENABLED: "false"
+      VALUATION_MODEL_REGISTRY: /app-models/registry.json
+      VALUATION_MODEL_ARTIFACT: /app-models/artifacts/modelo_valoracion_inicial_xgboost.joblib
+      ASSISTANT_MODE: ${ASSISTANT_MODE:-corpus}
+      CHROMA_DIRECTORY: /assistant-index
+      CHROMA_COLLECTION: ${CHROMA_COLLECTION:-vissotia_public_mvp}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-}
+      GEMINI_EMBEDDING_DIMENSIONS: ${GEMINI_EMBEDDING_DIMENSIONS:-768}
+    volumes:
+      - type: bind
+        source: ${EVOLVE_MODEL_DIR:?Define EVOLVE_MODEL_DIR}
+        target: /app-models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${EVOLVE_CHROMA_DIR:?Define EVOLVE_CHROMA_DIR}
+        target: /assistant-index
+        bind:
+          create_host_path: false
+    expose:
+      - "8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      target: production
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "80"

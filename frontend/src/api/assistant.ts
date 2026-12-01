@@ -12,7 +12,8 @@ export async function sendQuestion(
   profile: Profile,
   previousQuestion?: string,
 ): Promise<AssistantReply> {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+  const baseUrl =
+    import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:8000" : "");
   const response = await fetch(`${baseUrl}/api/v1/assistant/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
