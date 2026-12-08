@@ -351,6 +351,9 @@ export default function ValuationPanel() {
 
 function ValuationResultView({ result, onReset }: { result: ValuationResult; onReset: () => void }) {
   const comparison = result.proposed_price_comparison;
+  const { interval_low_eur: low, interval_high_eur: high } = result;
+  const hasInterval = low !== null && high !== null;
+  const hasScenarios = result.commercial_scenarios.length > 0;
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => resultHeadingRef.current?.focus(), []);
   return (
@@ -360,7 +363,9 @@ function ValuationResultView({ result, onReset }: { result: ValuationResult; onR
         <span className="visually-hidden">Resultado orientativo: </span>{formatEur(result.central_price_eur)}
       </h2>
       <p className="result-interval" id="result-interval">
-        Intervalo de incertidumbre: <strong>{formatEur(result.interval_low_eur)}</strong> — <strong>{formatEur(result.interval_high_eur)}</strong>
+        {hasInterval
+          ? <>Intervalo de incertidumbre: <strong>{formatEur(low)}</strong> — <strong>{formatEur(high)}</strong></>
+          : "Referencia de precio anunciado. Aún no hay una horquilla validada para esta estimación."}
       </p>
       <p>
         Usa esta cifra como punto de partida para decidir qué precio anunciar.
@@ -374,34 +379,36 @@ function ValuationResultView({ result, onReset }: { result: ValuationResult; onR
             El modelo aprende de precios anunciados y tiene en cuenta el municipio, la
             tipología, la superficie y las características adicionales que hayas informado.
           </dd>
-          <dt>Intervalo de incertidumbre</dt>
-          <dd>
-            Refleja los errores observados al probar el modelo con anuncios posteriores.
-            Sus límites no son precios mínimo y máximo de venta. Con pocos datos la cifra
-            central pierde precisión y el intervalo usa la misma calibración.
-          </dd>
-          <dt>Escenarios comerciales</dt>
-          <dd>
-            Se calculan aplicando porcentajes a la estimación central. Sirven para comparar
-            estrategias de publicación. El escenario rápido no predice el plazo de venta.
-          </dd>
+          {hasInterval && <>
+            <dt>Intervalo de incertidumbre</dt>
+            <dd>
+              Refleja los errores observados al probar el modelo con anuncios posteriores.
+              Sus límites no son precios mínimo y máximo de venta.
+            </dd>
+          </>}
+          {hasScenarios && <>
+            <dt>Escenarios comerciales</dt>
+            <dd>
+              Se calculan aplicando porcentajes a la estimación central. Sirven para comparar
+              estrategias de publicación. El escenario rápido no predice el plazo de venta.
+            </dd>
+          </>}
         </dl>
       </details>
 
       <div className="result-grid">
-        <article className="result-card"><span>Cobertura</span><strong>{result.model.selection_scope === "group" ? "Grupo validado" : result.model.selection_scope}</strong><p>{result.geographic_coverage}</p></article>
+        <article className="result-card"><span>Cobertura</span><strong>Mercado local</strong><p>{result.geographic_coverage}</p></article>
         <article className="result-card">
           <span>Datos opcionales informados</span>
           <strong>{result.optional_fields_provided} de {result.optional_fields_total}</strong>
           <p>{result.warnings.length ? `${result.warnings.length} advertencias` : "Sin advertencias"}</p>
         </article>
-        <article className="result-card"><span>Modelo</span><strong>{result.model.model_family.toUpperCase()}</strong><p>Versión {result.model.version}</p><p>{result.model.selection_reason}</p></article>
       </div>
 
       {comparison && (
         <div className="comparison-box">
           <strong>Precio propuesto: {formatEur(comparison.proposed_price_eur)}</strong>
-          <span>{comparisonLabel(comparison.position)} · {comparison.difference_pct > 0 ? "+" : ""}{comparison.difference_pct.toLocaleString("es-ES")} % frente a la referencia central</span>
+          <span>{comparison.position !== "reference_only" && `${comparisonLabel(comparison.position)} · `}{comparison.difference_pct > 0 ? "+" : ""}{comparison.difference_pct.toLocaleString("es-ES")} % frente a la referencia central</span>
         </div>
       )}
 
@@ -412,16 +419,18 @@ function ValuationResultView({ result, onReset }: { result: ValuationResult; onR
         </div>
       )}
 
-      <h3>Escenarios comerciales</h3>
-      <p>Los porcentajes de cada escenario son reglas comerciales configurables aplicadas a la estimación central.</p>
-      <div className="scenario-grid">
-        {result.commercial_scenarios.map((scenario) => (
-          <article className="scenario-card" key={scenario.key}>
-            <span>{scenario.label}</span><strong>{formatEur(scenario.price_eur)}</strong>
-            <small>{scenario.adjustment_pct > 0 ? "+" : ""}{scenario.adjustment_pct} %</small>
-          </article>
-        ))}
-      </div>
+      {hasScenarios && <>
+        <h3>Escenarios comerciales</h3>
+        <p>Los porcentajes de cada escenario son reglas comerciales configurables aplicadas a la estimación central.</p>
+        <div className="scenario-grid">
+          {result.commercial_scenarios.map((scenario) => (
+            <article className="scenario-card" key={scenario.key}>
+              <span>{scenario.label}</span><strong>{formatEur(scenario.price_eur)}</strong>
+              <small>{scenario.adjustment_pct > 0 ? "+" : ""}{scenario.adjustment_pct} %</small>
+            </article>
+          ))}
+        </div>
+      </>}
 
       <p className="disclaimer">{result.disclaimer}</p>
       <section className="valuation-next-step" aria-labelledby="professional-review-title">

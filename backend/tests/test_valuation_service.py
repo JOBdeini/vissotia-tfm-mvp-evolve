@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 
 import pytest
+
+from vissotia_mvp.valuation.catboost_pilot import CATBOOST_MODEL_ID, CatBoostEstimate
 from vissotia_mvp.valuation.feature_builder import build_feature_frame
+from vissotia_mvp.valuation.model_loader import ModelArtifactError
 from vissotia_mvp.valuation.model_registry import ModelRegistry, RegisteredModel
 from vissotia_mvp.valuation.model_selector import GeographicModelSelector
 from vissotia_mvp.valuation.schemas import PublicValuationInput
@@ -94,11 +97,42 @@ def test_price_outside_interval_requires_human_review(
     assert result.proposed_price_comparison.position == "above_interval"
 
 
+def test_catboost_devuelve_una_referencia_sin_horquilla(monkeypatch):
+    class Cat:
+        def predict(self, _request):
+            return CatBoostEstimate(140_000, "barrio")
+
+    instance = service(monkeypatch)
+    instance.catboost = Cat()
+    result = instance.valuate(request(proposed_price_eur=145_000))
+
+    assert result.model.model_id == CATBOOST_MODEL_ID
+    assert result.central_price_eur == 140_000
+    assert result.interval_low_eur is None and result.interval_high_eur is None
+    assert not result.commercial_scenarios
+    assert result.human_review_required
+    assert result.proposed_price_comparison.position == "reference_only"
+    assert result.proposed_price_comparison.difference_eur == 5_000
+
+
+def test_catboost_con_error_conserva_el_respaldo(monkeypatch):
+    class Cat:
+        def predict(self, _request):
+            raise ModelArtifactError("Binario no disponible.")
+
+    instance = service(monkeypatch)
+    instance.catboost = Cat()
+    result = instance.valuate(request())
+
+    assert result.model.model_id == "test-model"
+    assert result.interval_low_eur < result.central_price_eur < result.interval_high_eur
+
+
 def test_pilot_uses_validated_fields_and_falls_back(tmp_path, monkeypatch):
     import json
 
     import pandas as pd
-    from vissotia_mvp.valuation.model_loader import ModelArtifactError
+
     from vissotia_mvp.valuation.pilot import BINARY_INPUTS, FEATURES, PROFILE, OptunaPilot
 
     config = tmp_path / "pilot.json"

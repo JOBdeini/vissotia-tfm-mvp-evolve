@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     valuation_pilot_enabled: bool = False
+    valuation_catboost_enabled: bool = False
+    valuation_catboost_artifact: Path = (
+        REPOSITORY_ROOT / "models/artifacts/vissotia_catboost_ajuste_local_piloto_v2.joblib"
+    )
+    valuation_catboost_sha256: str = (
+        "85e860a4449060557d3bd4acd68cc1ea91d4d2dc7552324fde7147c58e3013bb"
+    )
     valuation_model_registry: Path = REPOSITORY_ROOT / "models" / "registry.json"
     valuation_model_artifact: Path = (
         REPOSITORY_ROOT / "models" / "artifacts" / "modelo_valoracion_inicial_xgboost.joblib"

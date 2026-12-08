@@ -1,0 +1,22 @@
+[
+  {
+    "id": "cordoba_basico",
+    "entrada": {"municipality":"Córdoba","province":"Córdoba","surface_m2":85,"property_type":"Plurifamiliar"}
+  },
+  {
+    "id": "cordoba_detallado",
+    "entrada": {"profile":"detailed","municipality":"Córdoba","province":"Córdoba","surface_m2":85,"property_type":"Plurifamiliar","postal_code":"14004","district":"Centro","bedrooms":3,"bathrooms":1,"elevator":"yes","condition":"Bueno"}
+  },
+  {
+    "id": "retiro_detallado",
+    "entrada": {"profile":"detailed","municipality":"Madrid","province":"Madrid","surface_m2":95,"property_type":"Plurifamiliar","postal_code":"28007","district":"Retiro","neighborhood":"Pacífico","bedrooms":3,"bathrooms":2,"elevator":"yes","condition":"Bueno"}
+  },
+  {
+    "id": "cuenca_basico",
+    "entrada": {"municipality":"Cuenca","province":"Cuenca","surface_m2":85,"property_type":"Plurifamiliar"}
+  },
+  {
+    "id": "municipio_sin_soporte",
+    "entrada": {"municipality":"Municipio ficticio","province":"Madrid","surface_m2":85,"property_type":"Plurifamiliar"}
+  }
+]

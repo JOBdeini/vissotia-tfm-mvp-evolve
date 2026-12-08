@@ -52,3 +52,48 @@ manifiesto, incluida CatBoost. Para una integración posterior habrá que
 adaptar el contrato de inferencia y decidir cómo tratar la respuesta
 pública, que exige una horquilla. El registro de modelos de la aplicación
 se gestiona por separado.
+
+## Comparación interna
+
+Ejecuta el comparador desde la raíz del repositorio. Usa el extra de
+CatBoost y los Joblib locales descritos arriba y en la guía de modelos.
+Los casos de demostración son ficticios.
+
+```bash
+.venv/bin/python -m pip install -e 'backend[valoracion-experimental]'
+PYTHONPATH=backend/src .venv/bin/python \
+  backend/scripts/valoracion_experimental/comparar.py \
+  backend/scripts/valoracion_experimental/casos_demo.json
+```
+
+El comparador valida cada entrada con el mismo contrato que el formulario.
+El modelo aprobado se invoca a través del servicio del backend. El
+candidato se carga después de verificar la huella del Joblib y conserva
+los campos opcionales sin informar. Para otros artefactos de confianza,
+indica sus rutas con `--joblib` y `--manifiesto`.
+
+El informe muestra la estimación y el intervalo del modelo aprobado,
+la estimación puntual del piloto, su nivel de ajuste y la diferencia
+entre ambos cuando hay dos estimaciones. Los casos sin soporte quedan
+identificados. La diferencia entre estimaciones no mide exactitud: los
+casos ficticios no tienen precio observado.
+
+El comando escribe el resultado en la salida estándar sin reproducir
+la dirección, la puerta ni el precio propuesto de la entrada. El
+comparador interno se ejecuta por separado del servicio público.
+
+## Activación en Evolve
+
+El Compose de Evolve instala CatBoost y conserva el ámbito público
+aprobado. Coloca el Joblib de confianza en `artifacts/` dentro del
+directorio del servidor que indica `EVOLVE_MODEL_DIR`. El backend
+verifica la huella registrada antes de deserializarlo. Define
+`EVOLVE_CATBOOST_ENABLED=true` en Dokploy para usarlo y revisa una
+valoración de Córdoba y otra de Madrid tras desplegar.
+
+Con CatBoost activo, la web muestra una referencia de precio anunciado.
+La API devuelve los límites en `null` y la comparación entre modelos
+se conserva como herramienta interna. Ante un error de carga o una
+entrada sin soporte de CatBoost, el servicio usa el valorador aprobado
+cuando su ámbito lo permite. Para volver al comportamiento anterior,
+establece `EVOLVE_CATBOOST_ENABLED=false` y redepliega el servicio.

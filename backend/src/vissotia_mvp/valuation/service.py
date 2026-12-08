@@ -3,6 +3,7 @@ import math
 import uuid
 from dataclasses import dataclass
 
+from vissotia_mvp.valuation.catboost_pilot import CATBOOST_MODEL_ID, CatBoostEstimate, CatBoostPilot
 from vissotia_mvp.valuation.feature_builder import build_feature_frame
 from vissotia_mvp.valuation.model_loader import ModelArtifactError, load_verified_model
 from vissotia_mvp.valuation.model_selector import GeographicModelSelector
@@ -37,13 +38,24 @@ class ValuationService:
         selector: GeographicModelSelector,
         commercial_rules: CommercialRules | None = None,
         pilot: OptunaPilot | None = None,
+        catboost: CatBoostPilot | None = None,
     ) -> None:
         self.selector = selector
         self.pilot = pilot
+        self.catboost = catboost
         self.commercial_rules = commercial_rules or CommercialRules()
 
     def valuate(self, request: PublicValuationInput) -> PublicValuationResult:
         registered = self.selector.select(request.municipality, request.province)
+        if self.catboost is not None:
+            try:
+                catboost_result = self.catboost.predict(request)
+            except ModelArtifactError:
+                logger.warning("CatBoost no disponible. Se intenta el valorador de respaldo.")
+            else:
+                if catboost_result is not None:
+                    return self._catboost_result(request, catboost_result)
+
         pilot = self.pilot
         pilot_result = None
         if pilot is not None:
@@ -110,6 +122,42 @@ class ValuationService:
         )
 
     @staticmethod
+    def _catboost_result(
+        request: PublicValuationInput, estimate: CatBoostEstimate
+    ) -> PublicValuationResult:
+        central = estimate.price_eur
+        provided, total, warnings = ValuationService._data_quality(request)
+        review = ["Contrasta la cifra con viviendas comparables de la zona."]
+        if provided == 0:
+            review.append("Añadir ubicación o características puede mejorar la estimación.")
+        return PublicValuationResult(
+            valuation_id=str(uuid.uuid4()),
+            central_price_eur=round(central, 2),
+            interval_low_eur=None,
+            interval_high_eur=None,
+            model=ModelSelection(
+                model_id=CATBOOST_MODEL_ID,
+                model_family="catboost",
+                version="1.0.0",
+                selection_scope="municipality",
+                selection_reason=f"Ajuste territorial: {estimate.geographic_level}.",
+            ),
+            geographic_coverage="Estimación con datos residenciales del municipio.",
+            data_completeness=round(provided / total, 4),
+            optional_fields_provided=provided,
+            optional_fields_total=total,
+            warnings=warnings,
+            human_review_required=True,
+            human_review_reasons=review,
+            proposed_price_comparison=ValuationService._comparison(
+                request.proposed_price_eur, central, None, None
+            ),
+            commercial_scenarios=[],
+            disclaimer="Estimación orientativa de precio anunciado. "
+            "No constituye una tasación homologada ni un precio de cierre.",
+        )
+
+    @staticmethod
     def _interval(central: float, quantile: float) -> tuple[float, float]:
         center_log = math.log1p(max(central, 0.0))
         return max(math.expm1(center_log - quantile), 0.0), math.expm1(center_log + quantile)
@@ -157,16 +205,18 @@ class ValuationService:
     def _comparison(
         proposed: float | None,
         central: float,
-        low: float,
-        high: float,
+        low: float | None,
+        high: float | None,
     ) -> ProposedPriceComparison | None:
         if proposed is None:
             return None
-        position = "inside_interval"
-        if proposed < low:
-            position = "below_interval"
-        elif proposed > high:
-            position = "above_interval"
+        position = "reference_only"
+        if low is not None and high is not None:
+            position = "inside_interval"
+            if proposed < low:
+                position = "below_interval"
+            elif proposed > high:
+                position = "above_interval"
         difference = proposed - central
         return ProposedPriceComparison(
             proposed_price_eur=round(proposed, 2),

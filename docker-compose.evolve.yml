@@ -2,10 +2,14 @@ services:
   backend:
     build:
       context: ./backend
+      args:
+        INSTALL_CATBOOST: "true"
     environment:
       APP_ENV: production
       CORS_ORIGINS: https://evolve.vissotia.es
       VALUATION_PILOT_ENABLED: "false"
+      VALUATION_CATBOOST_ENABLED: ${EVOLVE_CATBOOST_ENABLED:-false}
+      VALUATION_CATBOOST_ARTIFACT: /app-models/artifacts/vissotia_catboost_ajuste_local_piloto_v2.joblib
       VALUATION_MODEL_REGISTRY: /app-models/registry.json
       VALUATION_MODEL_ARTIFACT: /app-models/artifacts/modelo_valoracion_inicial_xgboost.joblib
       ASSISTANT_MODE: ${ASSISTANT_MODE:-corpus}

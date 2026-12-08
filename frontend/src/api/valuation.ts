@@ -32,8 +32,8 @@ export interface ValuationPayload {
 export interface ValuationResult {
   valuation_id: string;
   central_price_eur: number;
-  interval_low_eur: number;
-  interval_high_eur: number;
+  interval_low_eur: number | null;
+  interval_high_eur: number | null;
   model: {
     model_id: string;
     model_family: string;
@@ -52,7 +52,7 @@ export interface ValuationResult {
     proposed_price_eur: number;
     difference_eur: number;
     difference_pct: number;
-    position: "below_interval" | "inside_interval" | "above_interval";
+    position: "below_interval" | "inside_interval" | "above_interval" | "reference_only";
   };
   commercial_scenarios: Array<{
     key: string;

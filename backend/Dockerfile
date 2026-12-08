@@ -9,7 +9,12 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src ./src
 COPY data/public_sources ./data/public_sources
-RUN pip install --no-cache-dir .
+ARG INSTALL_CATBOOST=false
+RUN if [ "$INSTALL_CATBOOST" = "true" ]; then \
+      pip install --no-cache-dir '.[valoracion-experimental]'; \
+    else \
+      pip install --no-cache-dir .; \
+    fi
 
 EXPOSE 8000
 

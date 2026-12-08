@@ -68,7 +68,7 @@ class ProposedPriceComparison(BaseModel):
     proposed_price_eur: float
     difference_eur: float
     difference_pct: float
-    position: Literal["below_interval", "inside_interval", "above_interval"]
+    position: Literal["below_interval", "inside_interval", "above_interval", "reference_only"]
 
 
 class CommercialScenario(BaseModel):
@@ -82,8 +82,8 @@ class CommercialScenario(BaseModel):
 class PublicValuationResult(BaseModel):
     valuation_id: str
     central_price_eur: float
-    interval_low_eur: float
-    interval_high_eur: float
+    interval_low_eur: float | None
+    interval_high_eur: float | None
     model: ModelSelection
     geographic_coverage: str
     data_completeness: float = Field(ge=0, le=1)

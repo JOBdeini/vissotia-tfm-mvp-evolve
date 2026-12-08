@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from vissotia_mvp.core.settings import get_settings
+from vissotia_mvp.valuation.catboost_pilot import CatBoostPilot
 from vissotia_mvp.valuation.model_loader import ModelArtifactError
 from vissotia_mvp.valuation.model_registry import ModelRegistry
 from vissotia_mvp.valuation.model_selector import GeographicModelSelector, NoValidatedModelError
@@ -26,7 +27,14 @@ def get_valuation_service() -> ValuationService:
         if settings.valuation_pilot_enabled
         else None
     )
-    return ValuationService(selector=GeographicModelSelector(registry), pilot=pilot)
+    catboost = (
+        CatBoostPilot(settings.valuation_catboost_artifact, settings.valuation_catboost_sha256)
+        if settings.valuation_catboost_enabled
+        else None
+    )
+    return ValuationService(
+        selector=GeographicModelSelector(registry), pilot=pilot, catboost=catboost
+    )
 
 
 @router.post("", response_model=PublicValuationResult)
