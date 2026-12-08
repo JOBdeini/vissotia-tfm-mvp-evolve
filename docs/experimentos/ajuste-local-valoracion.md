@@ -91,7 +91,19 @@ verifica la huella registrada antes de deserializarlo. Define
 `EVOLVE_CATBOOST_ENABLED=true` en Dokploy para usarlo y revisa una
 valoración de Córdoba y otra de Madrid tras desplegar.
 
+Antes de activar el candidato, verifica la copia desde la terminal del
+contenedor backend. El comando comprueba el archivo sin cargarlo.
+
+```sh
+sha256sum /app-models/artifacts/vissotia_catboost_ajuste_local_piloto_v2.joblib
+```
+
+La huella debe coincidir con la del manifiesto del modelo. El montaje
+del backend es de solo lectura y la copia se realiza desde el servidor.
+
 Con CatBoost activo, la web muestra una referencia de precio anunciado.
+En «Cómo se calcula esta estimación» figura el nombre y la versión del
+modelo que atendió esa valoración.
 La API devuelve los límites en `null` y la comparación entre modelos
 se conserva como herramienta interna. Ante un error de carga o una
 entrada sin soporte de CatBoost, el servicio usa el valorador aprobado

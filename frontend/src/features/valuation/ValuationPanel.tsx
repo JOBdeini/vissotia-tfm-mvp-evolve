@@ -351,6 +351,9 @@ export default function ValuationPanel() {
 
 function ValuationResultView({ result, onReset }: { result: ValuationResult; onReset: () => void }) {
   const comparison = result.proposed_price_comparison;
+  const modelName = result.model.model_family === "catboost" ? "CatBoost"
+    : result.model.model_family === "xgboost" ? "XGBoost"
+    : result.model.model_family;
   const { interval_low_eur: low, interval_high_eur: high } = result;
   const hasInterval = low !== null && high !== null;
   const hasScenarios = result.commercial_scenarios.length > 0;
@@ -374,6 +377,8 @@ function ValuationResultView({ result, onReset }: { result: ValuationResult; onR
       <details className="valuation-explanation">
         <summary>Cómo se calcula esta estimación</summary>
         <dl>
+          <dt>Modelo utilizado</dt>
+          <dd>{modelName} · versión {result.model.version}</dd>
           <dt>Estimación central</dt>
           <dd>
             El modelo aprende de precios anunciados y tiene en cuenta el municipio, la
