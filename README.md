@@ -17,14 +17,15 @@ El valorador público es deliberadamente distinto del valorador privado de la ap
 - Google Places podrá facilitar la introducción y normalización de la dirección, pero no enriquecerá la predicción con datos adicionales.
 - No utiliza datos personales ni el precio propuesto como variables del modelo.
 - Mantiene separados la predicción, el intervalo de incertidumbre, las reglas comerciales y la revisión humana.
-- Puede seleccionar modelos diferentes por ámbito geográfico, pero solo entre versiones previamente validadas y aprobadas.
+- Mantiene la cobertura pública aprobada de Córdoba, Madrid y Sevilla. La demo muestra una sola estimación por consulta.
 
 ## Arquitectura inicial
 
 ```text
 frontend/  React + TypeScript + Vite
 backend/   FastAPI y dominio Python
-docs/      Decisiones, contratos y documentación técnica
+docs/      Decisiones, documentación técnica y figuras del TFM
+notebooks/ Evaluación y entrenamiento reproducibles
 models/    Registro de modelos y artefactos locales
 data/      Capturas y datos derivados, excluidos de Git
 artifacts/ Catálogo municipal e informes locales, excluidos de Git
@@ -32,19 +33,58 @@ artifacts/ Catálogo municipal e informes locales, excluidos de Git
 
 El repositorio académico, el asistente original y la aplicación real de VISSOTIA se mantienen separados y se tratan como fuentes de referencia.
 
-## Estado
+## Estado de la demo
 
-Primera vertical funcional del valorador:
+En [evolve.vissotia.es](https://evolve.vissotia.es) está activo **CatBoost con
+ajuste geográfico**. La demo devuelve una estimación puntual del precio
+anunciado e indica que todavía no hay una horquilla validada para esa
+estimación. En «Cómo se calcula esta estimación» muestra el nombre y la
+versión del modelo que atendió la consulta. La comparación entre modelos
+se realiza con una [herramienta interna](docs/experimentos/ajuste-local-valoracion.md#comparación-interna).
 
-- contrato público básico;
-- selección geográfica del modelo;
-- inferencia XGBoost local;
-- intervalo calibrado;
-- comparación con el precio propuesto;
-- escenarios comerciales separados;
-- formulario y resultado en React.
+XGBoost se mantiene como respaldo para las consultas que CatBoost no pueda
+atender dentro del ámbito aprobado. Sus resultados conservan su propio
+intervalo y los escenarios comerciales. La demo de Evolve tiene su propio
+despliegue, separado de VISSOTIA V1 y V2.
 
-El artefacto entrenado permanece en `models/artifacts/`, fuera de Git. No existen datos restringidos, secretos ni integración con producción dentro del historial del repositorio.
+## Resultados del TFM
+
+La comparación inicial usa las mismas **1.557 viviendas anunciadas** de
+la captura del **5 de diciembre de 2026**. Se entrenó con la captura del
+16 de noviembre y se utilizaron grupos separados del 27 de noviembre
+para seleccionar parámetros y calibrar las horquillas. Diciembre ya se
+había consultado en el TFM, por lo que la evaluación es retrospectiva.
+
+| Método | MAE | Cobertura observada | Anchura media |
+| --- | ---: | ---: | ---: |
+| XGBoost | 152.348 € | 86,51 % | 462.560 € |
+| CatBoost de referencia | 155.194 € | 84,14 % | 439.462 € |
+| Testigos históricos | 164.395 € | 87,28 % | 641.966 € |
+
+El MAE es el error absoluto medio en euros. La cobertura indica qué
+proporción de precios anunciados quedó dentro de la horquilla.
+
+![Sesgo medio y cobertura por tramo de precio. Los tres métodos sobreestiman el tramo más barato, subestiman el más caro y pierden cobertura en ambos extremos.](docs/figuras/valoracion/01-sesgo-y-cobertura-por-tramo.png)
+
+**Figura 1.** Los tres métodos superaron el 90 % de cobertura en los
+tramos entre 150.000 y 600.000 €, con resultados inferiores en ambos
+extremos. El sesgo negativo indica subestimación.
+
+![Cobertura observada frente a anchura media. Los testigos tienen la mayor cobertura y la horquilla más ancha. Los tres métodos quedan por debajo del objetivo del 90 %.](docs/figuras/valoracion/02-cobertura-frente-a-anchura.png)
+
+**Figura 2.** Los testigos ganaron 0,77 puntos porcentuales de cobertura
+frente a XGBoost, con una horquilla media unos 179.400 € más ancha.
+
+Las figuras corresponden a la **comparación inicial**. En el ensayo
+posterior, el ajuste geográfico redujo el MAE de CatBoost de **155.194 €
+a 151.786 €**, pero la horquilla siguió siendo demasiado amplia para
+publicarla. El Joblib de Evolve se reentrenó después con **34.170 viviendas
+del Gold residencial**. Su rendimiento fuera de muestra queda por medir.
+
+El [notebook de ajuste local](notebooks/valoracion/VISSOTIA_ajuste_local_piloto_V2.ipynb)
+reproduce el ensayo y el reentrenamiento. La [guía del experimento](docs/experimentos/ajuste-local-valoracion.md)
+documenta el contrato, la comparación y el registro en MLflow local.
+Los CSV, los Joblib y los informes generados se conservan fuera de Git.
 
 ## Ejecución local
 
@@ -85,6 +125,16 @@ También puede utilizarse:
 ```bash
 docker compose up --build
 ```
+
+### Despliegue de Evolve
+
+El servicio de Dokploy usa la rama `deploy/evolve` y
+[`docker-compose.evolve.yml`](docker-compose.evolve.yml). El Joblib de
+CatBoost se instala en el directorio de modelos del servidor, que el
+backend monta en modo de solo lectura y verifica por SHA-256 antes de la
+carga. La [guía de activación](docs/experimentos/ajuste-local-valoracion.md#activación-en-evolve)
+explica cómo comprobar el archivo y cómo volver a XGBoost con
+`EVOLVE_CATBOOST_ENABLED=false`.
 
 ## Pipeline local de datos y evaluación
 
@@ -218,20 +268,18 @@ dentro de la evaluación local.
 
 ### Elegir el modelo al valorar
 
-[`models/registry.json`](models/registry.json) es el fichero operativo. Sus
+[`models/registry.json`](models/registry.json) define la cobertura pública
+y el modelo de referencia. Sus
 `municipal_routes` vinculan municipio y provincia con un `model_id` aprobado y
-con cobertura declarada. El selector lee esas rutas al atender una valoración.
-Sin ruta explícita, aplica la prioridad por ámbito del registro. Sin cobertura
-validada, el servicio pide revisión humana. Reinicia el backend después de
-editar el registro. `evaluation_reference_model_id` fija la referencia de los
-experimentos aunque se aprueben varios modelos.
+con cobertura declarada. El selector lee esas rutas antes de intentar
+CatBoost en Evolve. Sin ruta explícita, aplica la prioridad por ámbito
+del registro. Si el municipio queda fuera de cobertura, el servicio devuelve
+un error de cobertura. `evaluation_reference_model_id` fija la referencia
+de los experimentos aunque se aprueben varios modelos.
 
-Los informes de `artifacts/valuation/` son evidencia de comparación. El menor
-MAE observado identifica un candidato para revisar. La promoción requiere una
-decisión explícita, un artefacto compatible con el contrato de inferencia, métricas
-por municipio y calibración del intervalo. El ensayo conserva el modelo
-aprobado para Córdoba, Madrid y Sevilla. Los datos, los informes locales y los
-binarios quedan fuera de Git.
+Los informes de `artifacts/valuation/` permiten comparar candidatos por
+municipio. La publicación de una horquilla requiere comprobar tanto su
+cobertura como su anchura. El piloto CatBoost se publica como estimación puntual.
 
 ## Perfiles del formulario
 
@@ -244,8 +292,8 @@ obligatorios del perfil seleccionado. La API valida la solicitud usando
 
 ## Piloto académico de Optuna
 
-Por defecto, la demo carga el XGBoost aprobado por el registro general.
-El piloto local se activa al arrancar FastAPI con
+La instalación local por defecto carga el XGBoost aprobado por el registro
+general. El piloto académico previo de Optuna se activa al arrancar FastAPI con
 `VALUATION_PILOT_ENABLED=true`. Usa [`models/pilot.json`](models/pilot.json)
 para verificar el artefacto y aplicar el cuantil de cada municipio.
 
@@ -265,8 +313,8 @@ Para consultas con menos datos o si falla la carga del artefacto del piloto,
 se usa el modelo aprobado. El resultado identifica el modelo que respondió.
 
 Para volver al modo habitual, reinicia el backend con
-`VALUATION_PILOT_ENABLED=false`. El piloto queda desactivado por defecto en
-la instalación limpia y el despliegue público queda fuera de esta entrega.
+`VALUATION_PILOT_ENABLED=false`. Este piloto de Optuna queda desactivado
+en el Compose de Evolve, que utiliza el interruptor separado de CatBoost.
 
 ## Endpoints iniciales
 
