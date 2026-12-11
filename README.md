@@ -37,10 +37,11 @@ El repositorio académico, el asistente original y la aplicación real de VISSOT
 
 ## Estado de la demo
 
-En [evolve.vissotia.es](https://evolve.vissotia.es) está activo **CatBoost con
-ajuste geográfico**. La demo devuelve una estimación puntual del precio
-anunciado e indica que todavía no hay una horquilla validada para esa
-estimación. En «Cómo se calcula esta estimación» muestra el nombre y la
+En [evolve.vissotia.es](https://evolve.vissotia.es) el valorador usa
+**CatBoost con ajuste geográfico como modelo principal**. La decisión se
+documenta en la [evaluación con la captura del 5 de diciembre](#evaluación-con-la-captura-del-5-de-diciembre-de-2026).
+La demo devuelve una estimación puntual del precio anunciado e indica que
+todavía no hay una horquilla validada para esa estimación. En «Cómo se calcula esta estimación» muestra el nombre y la
 versión del modelo que atendió la consulta. La comparación entre modelos
 se realiza con una [herramienta interna](docs/experimentos/ajuste-local-valoracion.md#comparación-interna).
 
@@ -51,11 +52,14 @@ despliegue, separado de VISSOTIA V1 y V2.
 
 ## Resultados del TFM
 
-La comparación inicial usa las mismas **1.557 viviendas anunciadas** de
-la captura del **5 de diciembre de 2026**. Se entrenó con la captura del
-16 de noviembre y se utilizaron grupos separados del 27 de noviembre
-para seleccionar parámetros y calibrar las horquillas. Diciembre ya se
-había consultado en el TFM, por lo que la evaluación es retrospectiva.
+### Evaluación con la captura del 5 de diciembre de 2026
+
+La comparación se hizo sobre **1.557 anuncios de vivienda** de esa captura,
+comunes a los tres métodos. Se entrenó con la captura del **16 de noviembre**
+y se usaron grupos separados de la del **27 de noviembre** para seleccionar
+parámetros y calibrar las horquillas. La captura del 5 de diciembre ya se
+había consultado en el TFM. Por eso estas cifras corresponden a una
+evaluación retrospectiva.
 
 | Método | MAE | Cobertura observada | Anchura media |
 | --- | ---: | ---: | ---: |
@@ -77,11 +81,28 @@ extremos. El sesgo negativo indica subestimación.
 **Figura 2.** Los testigos ganaron 0,77 puntos porcentuales de cobertura
 frente a XGBoost, con una horquilla media unos 179.400 € más ancha.
 
-Las figuras corresponden a la **comparación inicial**. En el ensayo
-posterior, el ajuste geográfico redujo el MAE de CatBoost de **155.194 €
-a 151.786 €**, pero la horquilla siguió siendo demasiado amplia para
-publicarla. El Joblib de Evolve se reentrenó después con **34.170 viviendas
-del Gold residencial**. Su rendimiento fuera de muestra queda por medir.
+### Decisión de despliegue y papel de los testigos
+
+Las dos figuras muestran la comparación inicial. El CatBoost de referencia
+empezó con un MAE de **155.194 €**. En el ensayo posterior, con ajuste
+geográfico y sobre los mismos 1.557 anuncios del **5 de diciembre**, su MAE
+bajó a **151.786 €**, frente a los **152.348 €** de XGBoost. Se activó el
+CatBoost ajustado como modelo principal de Evolve para estimaciones
+puntuales. La horquilla experimental quedó fuera de la demo por su anchura
+y su cobertura inferior al objetivo. XGBoost quedó como respaldo.
+
+Los **testigos históricos** de la tabla son un método de referencia separado.
+Estiman el precio aplicando a la superficie la **mediana histórica del
+precio anunciado por m²** de los comparables disponibles. CatBoost aplica
+una corrección aprendida de los **errores de predicción** en grupos
+geográficos, con menor peso cuando hay pocos comparables. La inferencia
+publicada usa esa corrección y las características del inmueble. El
+precio por m² calculado por el método de testigos queda fuera de las
+variables de entrada del CatBoost publicado.
+
+El Joblib de Evolve se reentrenó después con **34.170 viviendas del Gold
+residencial**. Las cifras anteriores corresponden al ensayo retrospectivo.
+El rendimiento fuera de muestra del artefacto reentrenado queda por medir.
 
 El [notebook de ajuste local](notebooks/valoracion/VISSOTIA_ajuste_local_piloto_V2.ipynb)
 reproduce el ensayo y el reentrenamiento. La [guía del experimento](docs/experimentos/ajuste-local-valoracion.md)
