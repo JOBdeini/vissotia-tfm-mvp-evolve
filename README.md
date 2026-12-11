@@ -1,5 +1,7 @@
 # VISSOTIA TFM MVP · Evolve
 
+![VISSOTIA TFM — Evolve](docs/figuras/vissotia-portada.png)
+
 MVP funcional e independiente del TFM de Job Delgado Iniesta para Evolve.
 
 El proyecto reúne dos capacidades públicas:
